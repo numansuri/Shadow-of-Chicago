@@ -1,0 +1,14 @@
+{
+  "name": "shadow-of-chicago",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shadow of Chicago - Open-world 3D ninja parkour in a living Chicago skyline",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "three": "0.170.0"
+  }
+}

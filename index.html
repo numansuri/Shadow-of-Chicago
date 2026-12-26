@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>SHADOW OF CHICAGO — Open-World 3D Ninja Parkour</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c0e14'/%3E%3Cpath d='M12 46 L32 14 L52 46 L32 36 Z' fill='%23ff6b35'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Map and artwork credits (OpenStreetMap requires this line to stay visible) -->
+  <div id="credits">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Building records: City of Chicago · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Skies and materials: Poly Haven</div>
+
+  <!-- Live HUD (shown while playing) -->
+  <div id="hud" class="hidden">
+    <!-- Top-center District Banner -->
+    <div id="district-banner">
+      <div class="district-tag">CHICAGO // ILLINOIS</div>
+      <div id="district-name">THE LOOP</div>
+    </div>
+
+    <!-- Top-right Weather / Kills / FPS pill -->
+    <div id="top-status">
+      <div class="pill kills-pill" id="kills-pill">SYNDICATE: 0</div>
+      <div class="pill" id="atmosphere-pill">GOLDEN SUNSET</div>
+      <div class="pill" id="fps-pill">60 FPS</div>
+    </div>
+
+    <!-- Projected 3D Villain Health Bars & Counter Warning Icons -->
+    <div id="enemy-bars"></div>
+
+    <!-- What people say -->
+    <div id="bubbles"></div>
+    <div id="talk-prompt" class="hidden"><span class="key-badge">G</span><span id="talk-who">TALK</span></div>
+    <div id="talk-panel" class="hidden">
+      <div class="talk-head"><b id="talk-name"></b><span id="talk-job"></span><em id="talk-ai"></em></div>
+      <div id="talk-log"></div>
+      <div id="talk-quick"></div>
+      <input id="talk-input" type="text" maxlength="200" placeholder="Say something..." autocomplete="off" spellcheck="false" aria-label="Say something">
+      <div class="talk-hint"><b>ENTER</b> say it &nbsp; <b>1-3</b> quick question &nbsp; <b>TAB</b> walk away</div>
+    </div>
+
+    <!-- Red combat impact vignette -->
+    <div id="damage-vignette"></div>
+
+    <!-- Combo Counter Badge -->
+    <div id="combo-badge" class="hidden">x2 COMBO</div>
+
+    <!-- Center Aim Reticle -->
+    <div id="reticle">
+      <div class="reticle-ring"></div>
+      <div class="reticle-dot"></div>
+    </div>
+
+    <!-- Batman: Arkham-style 3D Screen-Projected Ledge Grapple Lock Bracket -->
+    <div id="arkham-lock" class="hidden">
+      <div class="arkham-brackets">
+        <span class="c tl"></span><span class="c tr"></span>
+        <span class="c bl"></span><span class="c br"></span>
+        <div class="arkham-core"></div>
+      </div>
+      <div class="arkham-label">
+        <span class="key-badge" id="arkham-key">F / RMB</span>
+        <span id="grapple-dist">LEDGE 42M</span>
+      </div>
+    </div>
+
+    <!-- Mid-zip Arkham Grapnel Boost Prompt -->
+    <div id="boost-prompt" class="hidden">
+      <span class="key-badge boost-badge">SPACE</span>
+      <span id="boost-text">GRAPNEL BOOST</span>
+    </div>
+
+    <!-- Bottom-left GTA-style Minimap -->
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="210" height="210"></canvas>
+      <div class="minimap-frame">
+        <span class="compass-n">N</span>
+        <div id="minimap-zone">THE LOOP</div>
+      </div>
+    </div>
+
+    <!-- Bottom-right Traversal & Controls HUD -->
+    <div id="right-hud">
+      <div id="state-badge">ON FOOT</div>
+      <div class="telemetry-row">
+        <div class="tel-box">
+          <div class="tel-label">ALTITUDE</div>
+          <div class="tel-val"><span id="hud-alt">0</span><small>m</small></div>
+        </div>
+        <div class="tel-box">
+          <div class="tel-label">SPEED</div>
+          <div class="tel-val"><span id="hud-speed">0</span><small>km/h</small></div>
+        </div>
+      </div>
+      <div class="stamina-wrap">
+        <div class="stamina-label">HEALTH</div>
+        <div class="stamina-bar"><div id="health-fill"></div></div>
+        <div class="stamina-label" style="margin-top:6px;">CHI / MOMENTUM</div>
+        <div class="stamina-bar"><div id="stamina-fill"></div></div>
+      </div>
+      <div id="controls-strip">
+        <span><b>WASD</b> Move</span>
+        <span><b>SHIFT</b> Sprint / Wall-Run</span>
+        <span><b>SPACE</b> Jump / Flip</span>
+        <span><b>F / RMB</b> Grapple</span>
+        <span><b>LMB</b> Katana</span>
+        <span><b>E</b> Shuriken</span>
+        <span><b>C</b> Shadow Dash</span>
+        <span><b>G</b> Talk</span>
+        <span><b>T</b> Time</span>
+        <span><b>R</b> Rain</span>
+      </div>
+    </div>
+
+    <!-- Subtle notification toast -->
+    <div id="toast"></div>
+  </div>
+
+  <!-- Title Screen Overlay (rendered over live Chicago skyline flyover) -->
+  <div id="title-screen">
+    <div class="title-vignette"></div>
+    <div class="title-content">
+      <div class="title-eyebrow">OPEN-WORLD URBAN PARKOUR</div>
+      <h1 class="title-logo">SHADOW OF <span>CHICAGO</span></h1>
+      <p class="title-sub">
+        The real downtown, street by street. Scale the Loop's towers, sprint along glass facades, ride the elevated 'L',
+        and roam a living Chicago from the Riverwalk to Millennium Park.
+      </p>
+      <div class="title-actions">
+        <button id="btn-play" class="btn-primary">ENTER CHICAGO</button>
+        <button id="btn-preset" class="btn-secondary">TIME: GOLDEN SUNSET</button>
+      </div>
+      <div class="title-controls-grid">
+        <div><strong>WASD + Mouse</strong> Move &amp; Look</div>
+        <div><strong>SHIFT + SPACE</strong> Sprint, Double-Jump &amp; Wall-Run</div>
+        <div><strong>F or Right-Click</strong> Grapple to Rooftops &amp; Spires</div>
+        <div><strong>Left-Click / E / C</strong> Katana, Shuriken &amp; Shadow Dash</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-screen" class="hidden">
+    <div class="pause-card">
+      <div class="pause-eyebrow">PAUSED</div>
+      <h2>SHADOW OF CHICAGO</h2>
+      <div class="pause-buttons">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-cycle-time" class="btn-secondary">CYCLE TIME / WEATHER (T)</button>
+        <button id="btn-ai" class="btn-secondary">PEOPLE: BUILT-IN LINES</button>
+        <button id="btn-teleport-roof" class="btn-secondary">DROP TO WILLIS TOWER ROOF</button>
+        <button id="btn-teleport-bean" class="btn-secondary">DROP TO MILLENNIUM PARK</button>
+        <button id="btn-teleport-river" class="btn-secondary">DROP TO RIVERWALK</button>
+      </div>
+      <p class="pause-note" id="ai-note"></p>
+      <p class="pause-note">Press <b>ESC</b> or click Resume to lock mouse &amp; continue. Click-drag also rotates camera anytime.</p>
+    </div>
+  </div>
+
+  <!-- Loading Veil -->
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-title">SHADOW OF CHICAGO</div>
+      <div class="loader-bar"><div id="loader-fill"></div></div>
+      <div id="loader-status">Opening the map of Chicago...</div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
