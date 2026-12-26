@@ -21,6 +21,23 @@ const whipEase = (t) => {
 };
 
 // Sculpted curved Japanese Uchigatana (slight authentic sori curve, golden tsuba, diamond-wrapped crimson tsuka)
+// Shape of the blade at u (0 = guard, 1 = tip): the cutting edge faces +Z, the spine bends back a little
+const BLADE = { len: 1.04, segs: 16 };
+function bladeAt(u) {
+  const curveZ = -0.045 * u * u;
+  const width = u < 0.88 ? THREE.MathUtils.lerp(0.044, 0.034, u / 0.88) : THREE.MathUtils.lerp(0.034, 0.002, (u - 0.88) / 0.12);
+  return { y: 0.12 + u * BLADE.len, curveZ, width, halfThick: THREE.MathUtils.lerp(0.007, 0.0024, u), spineZ: curveZ - width * 0.45, edgeZ: curveZ + width * 0.55 };
+}
+// a glow that hugs the whole blade
+export function bladeGlow(rim = 0.004) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= BLADE.segs; i++) {
+    const b = bladeAt(i / BLADE.segs), y = b.y + (i === BLADE.segs ? rim * 2 : 0);
+    pos.push(0, y, b.spineZ - rim, -b.halfThick - rim * 0.5, y, b.curveZ, 0, y, b.edgeZ + rim, b.halfThick + rim * 0.5, y, b.curveZ);
+    if (i < BLADE.segs) for (let k = 0; k < 4; k++) { const p = i * 4 + k, q = i * 4 + ((k + 1) % 4); idx.push(p, q, q + 4, p, q + 4, p + 4); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 export function buildCurvedKatana() {
   const group = new THREE.Group();
 
@@ -36,7 +53,7 @@ export function buildCurvedKatana() {
   const steelMat = new THREE.MeshStandardMaterial({
     color: '#e8f0fa', roughness: 0.10, metalness: 0.98, envMapIntensity: 2.2
   });
-  const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const edgeMat = new THREE.MeshBasicMaterial({ color: '#dfe6ee', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 
   // Tsuka (handle): R_Hand grips around y = 0.0, L_Hand grips lower hilt around y = -0.15
   const tsuka = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.0155, 0.29, 10), tsukaMat);
@@ -66,25 +83,16 @@ export function buildCurvedKatana() {
   habaki.position.set(0, 0.108, 0.002);
   group.add(habaki);
 
-  // Curved katana blade built from 8 smoothly curving segments (cutting edge faces +Z!)
-  const bladeLen = 1.04;
-  const segs = 8;
+  // Curved katana blade built from smoothly curving segments (cutting edge faces +Z!)
+  const segs = BLADE.segs;
   const bladePos = [];
   const bladeIdx = [];
   const edgePos = [];
   const edgeIdx = [];
 
   for (let i = 0; i <= segs; i++) {
-    const u = i / segs;
-    const y = 0.12 + u * bladeLen;
-    // Authentic katana sori curvature (curves subtly backward toward spine -Z, razor edge along +Z)
-    const curveZ = -0.045 * u * u;
-    const width = u < 0.88 ? THREE.MathUtils.lerp(0.044, 0.034, u / 0.88) : THREE.MathUtils.lerp(0.034, 0.002, (u - 0.88) / 0.12);
-    const halfThick = THREE.MathUtils.lerp(0.007, 0.0024, u);
-
     // 4 cross-section points: spine(-Z), left(-X), right(+X), razor edge(+Z)
-    const spineZ = curveZ - width * 0.45;
-    const edgeZ = curveZ + width * 0.55;
+    const { y, curveZ, width, halfThick, spineZ, edgeZ } = bladeAt(i / segs);
     bladePos.push(
       0, y, spineZ,
       -halfThick, y, curveZ,
@@ -92,11 +100,9 @@ export function buildCurvedKatana() {
       0, y, edgeZ
     );
 
-    // Razor-bright hamon edge strip
-    edgePos.push(
-      -0.002, y, edgeZ - 0.008,
-      0.002, y, edgeZ + 0.002
-    );
+    // Razor-bright hamon edge strip, lying on both bevels
+    const back = Math.min(0.008, width * 0.3), side = halfThick * (back / (width * 0.55)) + 0.0003;
+    edgePos.push(-side, y, edgeZ - back, 0, y, edgeZ + 0.0006, side, y, edgeZ - back);
 
     if (i < segs) {
       const a = i * 4;
@@ -107,8 +113,8 @@ export function buildCurvedKatana() {
       bladeIdx.push(a + 0, b + 2, a + 2, a + 0, b + 0, b + 2);
       bladeIdx.push(a + 2, b + 3, a + 3, a + 2, b + 2, b + 3);
 
-      const e0 = i * 2;
-      edgeIdx.push(e0, e0 + 1, e0 + 3, e0, e0 + 3, e0 + 2);
+      const e0 = i * 3;
+      for (const e of [e0, e0 + 1]) edgeIdx.push(e, e + 1, e + 4, e, e + 4, e + 3);
     }
   }
 
@@ -130,7 +136,7 @@ export function buildCurvedKatana() {
   const hiltAnchor = new THREE.Object3D();
   hiltAnchor.position.set(0, 0.22, 0.01);
   const tipAnchor = new THREE.Object3D();
-  tipAnchor.position.set(0, 0.12 + bladeLen, -0.036);
+  tipAnchor.position.set(0, 0.12 + BLADE.len, -0.036);
   group.add(hiltAnchor, tipAnchor);
 
   return { group, hiltAnchor, tipAnchor };

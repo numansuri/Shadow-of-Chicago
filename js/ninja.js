@@ -56,7 +56,7 @@ export class NinjaPlayer {
     this.root = new THREE.Group(); this.root.position.copy(this.position); scene.add(this.root);
     this.bodyPivot = new THREE.Group(); this.root.add(this.bodyPivot);
     const rim = new THREE.PointLight('#a8c4e8', 1.6, 5.2, 1.6); rim.position.set(0.45, 1.9, -1.15); this.root.add(rim); this.rimLight = rim;
-    this.shadowBlob = new THREE.Mesh(contactGeometry(0.42, 0.42), contactMaterial()); this.shadowBlob.renderOrder = 26; scene.add(this.shadowBlob);
+    this.shadowBlob = new THREE.Mesh(contactGeometry(0.42, 0.42), contactMaterial(true)); this.shadowBlob.renderOrder = 26; scene.add(this.shadowBlob);
     this._buildFx(); this._bindEvents();
   }
 

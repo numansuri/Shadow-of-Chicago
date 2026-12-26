@@ -1,9 +1,9 @@
 // Runs inside a browser page (needs image decoding). Produces lighter versions of one model.
-import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { weld, decimate, creaseNormals } from './decimate.mjs';
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { weld, decimate, creaseNormals } from './decimate.mjs'; import { repaint } from './face.mjs';
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
 export const pixels = (img, size) => { const c = new OffscreenCanvas(size, size), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, size, size); return x.getImageData(0, 0, size, size).data; };
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-export async function open(name) { const g = await new GLTFLoader().loadAsync('/assets/' + name + '.glb'); let mesh; g.scene.traverse((o) => { if (o.isMesh) mesh = o; }); g.scene.updateMatrixWorld(true); if (/^ped_/.test(name)) repair(mesh); return { g, mesh }; }
+export async function open(name) { const g = await new GLTFLoader().loadAsync('/assets/' + name + '.glb'); let mesh; g.scene.traverse((o) => { if (o.isMesh) mesh = o; }); g.scene.updateMatrixWorld(true); if (/^ped_/.test(name)) repair(mesh); if (/^ped_female/.test(name)) repaint(mesh); return { g, mesh }; }
 // The generated pedestrians have two flaws. Parts of the long coat hang on the hands and forearms, so the coat flies up when an
 // arm moves: those points take over the weights of the coat around them. And nothing tells legs from coat: walking along the
 // surface upwards from the shoes finds the legs, because the coat is never joined to them. The real sleeves and

@@ -9,9 +9,10 @@ import { HudSystem } from './hud.js';
 import { U } from './shade.js';
 import { Minds } from './minds.js';
 import { Speech, Talk } from './speech.js';
+import { Pace } from './pace.js';
 
 const $ = (id) => document.getElementById(id);
-const setProgress = (pct, text) => { $('loader-fill').style.width = `${pct}%`; $('loader-status').textContent = text; };
+const setProgress = (pct, text) => { performance.mark(text); $('loader-fill').style.width = `${pct}%`; $('loader-status').textContent = text; };
 const breathe = () => new Promise((r) => setTimeout(r));
 
 async function boot() {
@@ -28,7 +29,7 @@ async function boot() {
   setProgress(82, 'Dressing the ninja and the Syndicate...'); await breathe();
   const ninja = new NinjaPlayer(scene, city, audio), rig = await model, enemies = new EnemySystem(scene, city, audio); await enemies.init(rig); ninja.attachModel(rig);
   const hud = new HudSystem(city); ninja.enemies = enemies; ninja.hud = hud; city.safeSpotNear = (p) => life.safeSpot(p, enemies);
-  setProgress(90, 'Waiting for the light...'); await breathe();
+  setProgress(86, 'Preparing light and materials...'); await breathe(); await atmosphere.prepare(); setProgress(93, 'Waiting for the light...'); await breathe();
   const light = async (i) => { const p = await atmosphere.applyPreset(i, city); city.landmarks.applyAtmosphere({ ...p, glow: U.uGlow.value }); city.landmarks.capture(atmosphere.renderer, scene); if (!p.live) { city.trees.show(1, 1, 0); life.crowded = life.traffic = 1; } const text = p.live ? atmosphere.live.label : p.label; hud.setAtmosphereLabel(text, atmosphere.isRaining); $('btn-preset').textContent = `TIME: ${p.live && !p.moment ? 'LIVE CHICAGO' : p.label}`; return p; };
   atmosphere.live.onThunder = (flash, delay) => audio.playThunder(flash, delay);
   atmosphere.live.onChange = (L) => { [life.crowded, life.traffic] = L.busy; const c = L.clock, d = c.month * 100 + c.day; city.trees.show(L.leaf.leaf, L.leaf.turn, d >= 1118 || d <= 108 ? Math.max(0, U.uGlow.value - 0.45) * 1.8 : 0); city.landmarks.applyAtmosphere({ glow: U.uGlow.value }); hud.setAtmosphereLabel(L.label, atmosphere.rainOverride === true); };
@@ -60,18 +61,18 @@ async function boot() {
   let locked = false; document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) locked = true; else if (locked) { locked = false; pause(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-  // ---- get every shader ready before the first real frame, then pick a resolution this computer can hold at 60 fps
+  // ---- get every shader ready before the first real frame, then pick a picture size this computer can hold at 60 fps
   setProgress(95, 'Final checks...'); await breathe(); life.update(0.016, { x: PLACES.start[0], y: 0, z: PLACES.start[2] }, camera); game.warm = warm; warm(scene, atmosphere, camera, city, life);
-  const ms = benchmark(atmosphere, camera, city, life); game.gpuMs = ms; const top = Math.min(devicePixelRatio || 1, 1.5); atmosphere.setScale(Math.max(0.62, Math.min(top, atmosphere.scale * Math.sqrt(10.5 / ms))));
-  let slow = 0; const resize = () => atmosphere.resize(innerWidth, innerHeight); addEventListener('resize', resize);
+  const pace = (game.pace = new Pace(atmosphere)); await firstPace(pace, atmosphere, camera, city, life);
+  const resize = () => atmosphere.resize(innerWidth, innerHeight); addEventListener('resize', resize);
   if (params.has('autostart')) play();
   setProgress(100, 'Ready'); $('loader').classList.add('done'); setTimeout(() => $('loader').remove(), 800);
 
-  let last = performance.now(); const frame = (now) => { requestAnimationFrame(frame); if (game.manual) return; const raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0.001, raw)); last = now; step(dt); draw(); // if the picture keeps stuttering, lower the resolution a little
-    if (raw > 0.0215 && raw < 0.2) slow += 1; else slow = Math.max(0, slow - 0.35); if (slow > 70 && atmosphere.scale > 0.6) { slow = 0; atmosphere.setScale(Math.max(0.6, atmosphere.scale * 0.88)); } }; requestAnimationFrame(frame);
+  let last = performance.now(); const frame = (now) => { requestAnimationFrame(frame); if (game.manual) return; const raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0.001, raw)); last = now; step(dt); pace.begin(); draw(); pace.end(); pace.frame(raw); }; requestAnimationFrame(frame);
 }
 // draw one hidden copy of everything that is not on screen yet, so nothing compiles mid-game
 function warm(scene, atmosphere, camera, city, life) { const undo = [], m = new THREE.Matrix4().makeTranslation(0, -900, 0); city.scatter.update(camera, camera.position, true); scene.traverse((o) => { if (o.isInstancedMesh && (o.count === 0 || !o.visible)) { const c = o.count, v = o.visible; o.setMatrixAt(0, m); o.instanceMatrix.needsUpdate = true; o.count = 1; o.visible = true; undo.push(() => { o.count = c; o.visible = v; }); } else if ((o.isMesh || o.isSkinnedMesh) && !o.visible) { o.visible = true; undo.push(() => (o.visible = false)); } }); atmosphere.render(); undo.forEach((f) => f()); }
-function benchmark(atmosphere, camera, city, life) { const p = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, [x, , z] = PLACES.start; camera.fov = 60; camera.position.set(x, 2, z + 5); camera.lookAt(x - 8, 4, z - 80); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); city.scatter.update(camera, camera.position, true); life.draw(camera); atmosphere.update(0.001, camera.position); const gl = atmosphere.renderer.getContext(), px = new Uint8Array(4), sync = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; for (let i = 0; i < 4; i++) atmosphere.render(); sync(); let ms = 1e9; for (let k = 0; k < 3; k++) { const t = performance.now(); for (let i = 0; i < 4; i++) atmosphere.render(); sync(); ms = Math.min(ms, (performance.now() - t) / 4); } camera.position.copy(p); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); return ms; }
+// look down State Street while the first picture size is chosen
+async function firstPace(pace, atmosphere, camera, city, life) { const p = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, [x, , z] = PLACES.start; camera.fov = 60; camera.position.set(x, 2, z + 5); camera.lookAt(x - 8, 4, z - 80); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); city.scatter.update(camera, camera.position, true); life.draw(camera); atmosphere.update(0.001, camera.position); await pace.start(); camera.position.copy(p); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); }
 
 boot().catch((err) => { console.error('Shadow of Chicago could not start:', err); $('loader-status').textContent = `Could not start: ${err.message}`; });

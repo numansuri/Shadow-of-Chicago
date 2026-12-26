@@ -11,7 +11,7 @@ You run across a map built from real downtown Chicago street and building record
 ### Real Downtown Chicago
 - **Built from real map data:** Streets, sidewalks, alleys, curbs, bridges, parks, the Chicago River, the Riverwalk, Lake Michigan, and elevated `'L'` tracks/stations are compiled from OpenStreetMap and City of Chicago building footprint records.
 - **Landmarks:** Includes Willis Tower, Cloud Gate ("The Bean", with a live reflection probe), the Chicago Theatre sign and marquee, Calder's *Flamingo*, the *Chicago Picasso*, Pritzker Pavilion, Crown Fountain, Buckingham Fountain, Navy Pier (with its Ferris wheel), and the Columbia Yacht Club ship (*Abegweit*).
-- **Living streets:** Signal-obeying traffic (sedans, SUVs, taxis, and buses), elevated `'L'` trains stopping at platforms on both loops, up to 150 active pedestrians with procedural outfits and gesture animations (including phones with camera flashes when filming you in the dark), and a procedural Web Audio soundscape (city rumble, rooftop wind, rain, thunder, footsteps, traffic horns, `'L'` trains, and sword clashes).
+- **Living streets:** Signal-obeying traffic (sedans, SUVs, taxis, and buses), elevated `'L'` trains stopping at platforms on both loops, up to 150 active pedestrians with their own coats, skin tones, and hair colors, and gesture animations (including phones with camera flashes when filming you in the dark), and a procedural Web Audio soundscape (city rumble, rooftop wind, rain, thunder, footsteps, traffic horns, `'L'` trains, and sword clashes).
 
 ### Parkour & Combat
 - **Traversal:** Sprint, walk, jump, double-jump flip, wall-run, auto-vault/ledge-climb, glide (hold `Space` in the air), Shadow Dash (`C` or `Q`, which also dodges incoming hits), and Arkham-style grappling (`F` or right-click) onto ledges, rooftops, and moving `'L'` trains with a mid-zip **Grapnel Boost** (`Space`).
@@ -40,11 +40,17 @@ You run across a map built from real downtown Chicago street and building record
   - Precomputed 1-meter grids (`data/fields.bin.gz`) for curb/water/Riverwalk heights, grass/plaza/alley masks, wall distance, street-lamp lighting, and sky visibility.
   - Per-pixel procedural building facades (`js/facade.js`) with parallax shop interiors and signs (`js/materials.js`).
   - Half-resolution horizon-based screen-space ambient occlusion (`js/corners.js`, based on Jimenez et al. 2016) that selectively darkens indirect sky light without darkening direct sunlight, lamps, or lit windows.
+  - Bounced light (`js/bounce.js`): a 3D grid of light over downtown (6 m cells, 10 height layers), filled by tracing rays through the real building heights on the GPU. Sunlit walls, the open sky, street lamps, and shop windows light up what faces them. It is recomputed in small slices whenever the sun or the weather changes.
+  - Real reflections (`js/mirror.js`) of what is on screen in wet streets, puddles, and the river. They are traced once per frame at half resolution through a small depth pyramid and blurred with distance: sharp in puddles, long streaks on wet asphalt. City light probes take over where a ray leaves the screen.
+  - Distance-dependent sun shadows (`js/shade.js`): crisp where an object touches the ground, soft at the edge of a tower's shadow.
+  - Light in the air (`js/air.js`): sun beams between towers and through the `'L'` tracks, and glowing air around lamps in fog, rain, and snow. Headlights and brake lights light up the road (`js/beams.js`).
+  - Local exposure (`js/tone.js`, exposure fusion after Mertens et al. 2007) that keeps detail in both sun and shade.
+  - A full-resolution picture from fewer drawn pixels (`js/upscale.js`, a GLSL port of AMD FidelityFX Super Resolution 1.0, MIT license).
   - Tile-amortized volumetric cloud sky panoramas (`js/sky.js`, atmospheric scattering after Hillaire 2020) blended in the direction of the wind.
-  - Startup shader pre-warming and a quick GPU benchmark (`js/main.js`) that picks a render scale targeting 60 FPS, plus automatic downscaling if frames stay slow.
+  - Shaders compiled in parallel at startup (`js/main.js`), and a render scale that follows the GPU's own timer during play to hold 60 FPS (`js/pace.js`).
 - **Asset & map build tools (`tools/`):**
   - `tools/build-city.mjs` turns `data/source/chicago-osm.json` (fetched with `data/source/chicago-osm.overpassql`) and `data/source/chicago-footprints.json` into `data/city.json`, `data/city.bin`, and `data/fields.bin.gz`.
-  - `tools/build-models.mjs` uses headless Chrome to simplify the original `.glb` models in `assets/` into multi-LOD binaries and compressed textures in `assets/lod/`, and bakes pedestrian walk/idle/run/gesture animations into GPU lookup textures (`male_anim.bin`, `female_anim.bin`) so crowds draw in instanced batches.
+  - `tools/build-models.mjs` uses headless Chrome to simplify the original `.glb` models in `assets/` into multi-LOD binaries and compressed textures in `assets/lod/`, and bakes pedestrian walk/idle/run/gesture animations into GPU lookup textures (`male_anim.bin`, `female_anim.bin`) so crowds draw in instanced batches. `tools/models/face.mjs` gives the generated female model a clean, newly painted face on the way.
 - **Local server (`server.mjs` & `server-minds.mjs`):** Serves static files on `127.0.0.1` and handles `/ai/status.json`, `/ai/crowd`, and `/ai/talk` (restricted to same-origin `localhost`/`127.0.0.1` POST requests).
 
 ---
@@ -181,8 +187,15 @@ shadow-of-chicago/
 │   ├── sword.js        # Katana mesh, curved combo arcs, and weapon trails
 │   ├── enemies.js      # Syndicate patrol routes, combat AI, and hit reactions
 │   ├── atmosphere.js   # Renderer, HDRI presets, cascaded shadows, bloom, rain/snow
-│   ├── shade.js        # Shared Three.js shader hooks (lighting, fog, snow, sky share)
-│   ├── corners.js      # Half-res GTAO screen-space corner shadows
+│   ├── shade.js        # Shared Three.js shader hooks (lighting, sun shadows, fog, snow, sky share)
+│   ├── corners.js      # Half-res GTAO screen-space corner shadows, depth pyramid
+│   ├── bounce.js       # Grid of bounced light, traced through the building heights
+│   ├── mirror.js       # Screen-space reflections for wet streets, puddles, and the river
+│   ├── air.js          # Sun beams and glowing air around lamps
+│   ├── beams.js        # Headlight pools and brake-light glow on the road
+│   ├── tone.js         # Local exposure (exposure fusion)
+│   ├── upscale.js      # AMD FSR 1.0 upscaling and sharpening
+│   ├── pace.js         # Render scale that holds 60 FPS
 │   ├── weather.js      # Open-Meteo live Chicago feed and sun/moon/season math
 │   ├── sky.js          # Physical atmospheric scattering and 3-layer volumetric clouds
 │   ├── live.js         # Ties live Chicago clock & weather into sky, light, and streets
@@ -204,3 +217,4 @@ shadow-of-chicago/
 - **Building records:** City of Chicago
 - **Live weather data:** [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
 - **Skies & PBR materials:** [Poly Haven](https://polyhaven.com/) (CC0)
+- **Upscaling:** [AMD FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT)
