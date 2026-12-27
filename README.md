@@ -11,7 +11,8 @@ You run across a map built from real downtown Chicago street and building record
 ### Real Downtown Chicago
 - **Built from real map data:** Streets, sidewalks, alleys, curbs, bridges, parks, the Chicago River, the Riverwalk, Lake Michigan, and elevated `'L'` tracks/stations are compiled from OpenStreetMap and City of Chicago building footprint records.
 - **Landmarks:** Includes Willis Tower, Cloud Gate ("The Bean", with a live reflection probe), the Chicago Theatre sign and marquee, Calder's *Flamingo*, the *Chicago Picasso*, Pritzker Pavilion, Crown Fountain, Buckingham Fountain, Navy Pier (with its Ferris wheel), and the Columbia Yacht Club ship (*Abegweit*).
-- **Living streets:** Signal-obeying traffic (sedans, SUVs, taxis, and buses), elevated `'L'` trains stopping at platforms on both loops, up to 150 active pedestrians with their own coats, skin tones, and hair colors, and gesture animations (including phones with camera flashes when filming you in the dark), and a procedural Web Audio soundscape (city rumble, rooftop wind, rain, thunder, footsteps, traffic horns, `'L'` trains, and sword clashes).
+- **Living streets:** Signal-obeying traffic (sedans, hatchbacks, SUVs, pickups, vans, taxis, and buses), about 5,500 parked cars, elevated `'L'` trains stopping at platforms on both loops, and a procedural Web Audio soundscape (city rumble, rooftop wind, rain, thunder, footsteps, traffic horns, `'L'` trains, and sword clashes).
+- **A mixed crowd:** Up to 150 active pedestrians at a time. Eight different characters in changing jackets and trousers make hundreds of looks, and they walk, run, and gesture (including phones with camera flashes when filming you in the dark).
 
 ### Parkour & Combat
 - **Traversal:** Sprint, walk, jump, double-jump flip, wall-run, auto-vault/ledge-climb, glide (hold `Space` in the air), Shadow Dash (`C` or `Q`, which also dodges incoming hits), and Arkham-style grappling (`F` or right-click) onto ledges, rooftops, and moving `'L'` trains with a mid-zip **Grapnel Boost** (`Space`).
@@ -25,7 +26,7 @@ You run across a map built from real downtown Chicago street and building record
 - You can press `T` anytime to cycle presets: `LIVE CHICAGO`, `GOLDEN SUNSET`, `MIDNIGHT NEON`, `RAINY DUSK`, `CRISP NOON`, and `SNOW DAY`.
 
 ### Citizens with Optional AI Minds
-- Every pedestrian gets a name, age, job, mood, goal, and personality quirk. They react to what they see you do (dropping off buildings, grappling, wall-running, drawing your sword, fighting the Syndicate, or bumping into them) with speech bubbles and gestures (staring, filming, waving, clapping, backing away, running, calling the police, or pointing).
+- Every pedestrian gets a name, an age that fits their looks, a job, mood, goal, and personality quirk. They react to what they see you do (dropping off buildings, grappling, wall-running, drawing your sword, fighting the Syndicate, or bumping into them) with speech bubbles and gestures (staring, filming, waving, clapping, backing away, running, calling the police, or pointing).
 - Press `G` next to someone to open a conversation panel and talk to them (or pick quick questions with `1–3`).
 - **Works completely without an API key:** If no AI credentials are configured, the game uses its built-in lines and keyword-aware replies (`js/lines.js`).
 - **Optional Claude Haiku 5.5 integration:** If you provide an Anthropic API key (or sign in with `ant auth login`), the local Node.js server (`server-minds.mjs`) uses `@anthropic-ai/sdk` to drive nearby pedestrian reactions, Syndicate combat tactics/barks, and free-form conversations—with a built-in daily spending cap (default **$0.50/day**). Your key stays on the local server and is never sent to the browser.
@@ -46,11 +47,12 @@ You run across a map built from real downtown Chicago street and building record
   - Light in the air (`js/air.js`): sun beams between towers and through the `'L'` tracks, and glowing air around lamps in fog, rain, and snow. Headlights and brake lights light up the road (`js/beams.js`).
   - Local exposure (`js/tone.js`, exposure fusion after Mertens et al. 2007) that keeps detail in both sun and shade.
   - A full-resolution picture from fewer drawn pixels (`js/upscale.js`, a GLSL port of AMD FidelityFX Super Resolution 1.0, MIT license).
+  - People and cars (`js/crowd.js`, `js/models.js`): every pose is precomputed and read from a texture, so a hundred pedestrians cost little more than one. The newer models keep their own textures at all five levels of detail, so nothing visibly changes as you walk up to them. One packed texture per model holds roughness, metal, and masks for clothes, car paint, and lamps, which lets the game recolor each copy cleanly.
   - Tile-amortized volumetric cloud sky panoramas (`js/sky.js`, atmospheric scattering after Hillaire 2020) blended in the direction of the wind.
   - Shaders compiled in parallel at startup (`js/main.js`), and a render scale that follows the GPU's own timer during play to hold 60 FPS (`js/pace.js`).
 - **Asset & map build tools (`tools/`):**
   - `tools/build-city.mjs` turns `data/source/chicago-osm.json` (fetched with `data/source/chicago-osm.overpassql`) and `data/source/chicago-footprints.json` into `data/city.json`, `data/city.bin`, and `data/fields.bin.gz`.
-  - `tools/build-models.mjs` uses headless Chrome to simplify the original `.glb` models in `assets/` into multi-LOD binaries and compressed textures in `assets/lod/`, and bakes pedestrian walk/idle/run/gesture animations into GPU lookup textures (`male_anim.bin`, `female_anim.bin`) so crowds draw in instanced batches. `tools/models/face.mjs` gives the generated female model a clean, newly painted face on the way.
+  - `tools/build-models.mjs` uses headless Chrome to simplify the original `.glb` models in `assets/` into multi-LOD binaries and compressed textures in `assets/lod/`, and bakes pedestrian walk/idle/run/gesture animations into GPU lookup textures (`*_anim.bin`) so crowds draw in instanced batches. `tools/models/face.mjs` gives the generated female model a clean, newly painted face on the way. `tools/models/newer.mjs` converts the six people and four cars added in December 2026: it simplifies them without losing their textures, mends small flaws, and creates the masks for recoloring (see [Rebuilding the Models](#rebuilding-the-models)).
 - **Local server (`server.mjs` & `server-minds.mjs`):** Serves static files on `127.0.0.1` and handles `/ai/status.json`, `/ai/crowd`, and `/ai/talk` (restricted to same-origin `localhost`/`127.0.0.1` POST requests).
 
 ---
@@ -125,6 +127,17 @@ You do **not** need to run the build tools to play—the compiled city data (`da
 | `CHROME` | `node tools/build-models.mjs` | Standard Chrome path for Windows/Linux/macOS | Path to the Google Chrome executable if installed in a custom location. |
 | `WHY` | `node tools/build-city.mjs` | *(unset)* | Set to any non-empty value to log extra debug details about dropped or short road segments when rebuilding the city network. |
 
+### Rebuilding the Models
+Only needed if you change an original model.
+
+| Command | What it rebuilds |
+| --- | --- |
+| `node tools/build-models.mjs` | Everything: vehicles, characters, and movements |
+| `node tools/build-models.mjs newer` | The six people and four cars added in December 2026, plus the movements |
+| `node tools/build-models.mjs crowd` | The two older pedestrians, plus the movements |
+
+The originals of the newer models (`man_1_animated.glb`, `car_1_model.glb`, and so on, about 120 MB) are too large to keep in this repository. All three commands expect them in a folder named `new-models` next to the project folder. The game itself does not need them.
+
 ---
 
 ## Controls
@@ -179,8 +192,8 @@ shadow-of-chicago/
 │   ├── signals.js      # Shared traffic-light timing clock
 │   ├── mesher.js       # Vertex-colored hard-surface geometry builder
 │   ├── materials.js    # Poly Haven PBR texture loader and shop/interior atlases
-│   ├── models.js       # Baked vehicle/character LOD loader and car paint shaders
-│   ├── crowd.js        # GPU-skinned instanced pedestrians and smartphone props
+│   ├── models.js       # Vehicle/character LOD loader, car paint and lights, parked cars
+│   ├── crowd.js        # GPU-skinned instanced pedestrians, their outfits, and phones
 │   ├── life.js         # Traffic simulation, pedestrian paths, and 'L' trains
 │   ├── ninja.js        # Player movement, parkour, grapple, shurikens, and camera
 │   ├── rig.js          # Foot-planted procedural IK rig shared by ninja and enemies
@@ -216,5 +229,6 @@ shadow-of-chicago/
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL)
 - **Building records:** City of Chicago
 - **Live weather data:** [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+- **3D models:** The ninja, pedestrians, and vehicles were generated with [Tripo](https://www.tripo3d.ai/)
 - **Skies & PBR materials:** [Poly Haven](https://polyhaven.com/) (CC0)
 - **Upscaling:** [AMD FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT)

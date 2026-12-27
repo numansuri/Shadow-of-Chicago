@@ -1,6 +1,6 @@
 // Gives everybody near the ninja a mind: who they are, what they have seen, what they do about it and what they say.
 // With a model connected (server-minds.mjs) Claude Haiku 5.5 decides; otherwise, and while waiting for it, the lines in lines.js do.
-import { LINES, QUICK, persona, reply } from './lines.js'; import { fahrenheit, mph, chicagoTime } from './weather.js'; import { PLACES } from './city.js';
+import { LINES, QUICK, persona, reply } from './lines.js'; import { PEOPLE } from './crowd.js'; import { fahrenheit, mph, chicagoTime } from './weather.js'; import { PLACES } from './city.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], chance = (p) => Math.random() < p;
 const WIND8 = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], dirOf = (dx, dz) => WIND8[Math.round(((Math.atan2(dx, -dz) * 180) / Math.PI + 360) / 45) % 8];
 // distances the way people here say them; a block in the Loop is about 100 m
@@ -26,7 +26,7 @@ export class Minds {
   async _post(url, body) { const c = new AbortController(), k = setTimeout(() => c.abort(), 14000); try { const r = await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: c.signal })).json(); if (r.dollars !== undefined) this.dollars = r.dollars; if (r.error) { this.fails++; if (/sign-in|no-sdk|budget|off|no-credit/.test(r.error)) { this.on = false; this.why = r.error; this.onStatus?.(this); } this.quietUntil = this.t + Math.min(60, 4 * 2 ** this.fails); return null; } this.fails = 0; return r; } catch { this.fails++; this.quietUntil = this.t + Math.min(60, 4 * 2 ** this.fails); return null; } finally { clearTimeout(k); } }
 
   // ------------------------------------------------------------------ what is true right now
-  mind(q) { return (q.mind ??= { id: 'p' + ++this.ids, p: persona(q.kind), saw: [], said: [], speak: 0 }); }
+  mind(q) { return (q.mind ??= { id: 'p' + ++this.ids, p: persona(PEOPLE[q.kind].sex, PEOPLE[q.kind].age), saw: [], said: [], speak: 0 }); }
   scene() {
     const g = this.game, P = g.ninja.position, L = g.atmosphere.live, live = L.on, w = live ? L.state : null, preset = g.atmosphere.currentPreset; const near = this.places.map((p) => { const dx = p.at[0] - P.x, dz = p.at[1] - P.z; return { ...p, m: Math.hypot(dx, dz), dir: dirOf(dx, dz) }; }).sort((a, b) => a.m - b.m); const seen = new Set(), places = near.filter((p) => !p.station || (!seen.has('L') && seen.add('L')));
     const street = g.city.streetAt(P.x, P.z) || '', clock = live ? L.clock : { ...chicagoTime(new Date()), text: { sunset: '7:05 PM', night: '10:40 PM', rain: '2:15 PM', noon: '12:20 PM' }[preset.id] ?? '3:00 PM' }, temp = live ? fahrenheit(w.tempC) : { sunset: 68, night: 61, rain: 54, noon: 74 }[preset.id] ?? 65, raining = g.atmosphere.isRaining, sky = live ? w.text.toLowerCase() : raining ? 'rain' : 'clear', el = live ? L.el : { sunset: 4, night: -30, rain: 30, noon: 60 }[preset.id] ?? 30, wind = live ? mph(w.wind.speed) : 6;

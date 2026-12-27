@@ -1,5 +1,5 @@
 // Speech bubbles over people's heads, and the panel for talking to somebody (G).
-import * as THREE from 'three';
+import * as THREE from 'three'; import { PEOPLE } from './crowd.js';
 const $ = (id) => document.getElementById(id), MAX = 5;
 export class Speech {
   constructor(world) { this.world = world; this.root = $('bubbles'); this.list = []; this.v = new THREE.Vector3(); this.o = new THREE.Vector3(); this.d = new THREE.Vector3(); }
@@ -12,7 +12,7 @@ export class Speech {
   update(dt, camera, keepOff = null) {
     if (!this.list.length) return; const W = innerWidth, H = innerHeight, c = camera.position, placed = [];
     for (const b of [...this.list]) {
-      b.t -= dt; b.age += dt; const q = b.who, y = b.foe ? q.y + 2.05 * q.arch.scale : q.y + (q.kind === 'male' ? 1.98 : 1.87) * q.scale, x = b.foe ? q.pos.x : q.x, z = b.foe ? q.pos.z : q.z; if (b.t <= 0 || (b.foe && q.state === 'dead')) { this._drop(b); continue; }
+      b.t -= dt; b.age += dt; const q = b.who, y = b.foe ? q.y + 2.05 * q.arch.scale : q.y + (PEOPLE[q.kind].tall + 0.19) * q.scale, x = b.foe ? q.pos.x : q.x, z = b.foe ? q.pos.z : q.z; if (b.t <= 0 || (b.foe && q.state === 'dead')) { this._drop(b); continue; }
       this.v.set(x, y, z); b.far = this.v.distanceTo(c); b.look -= dt; if (b.look <= 0) { b.look = 0.22; this.o.copy(c); this.d.copy(this.v).sub(c); const l = this.d.length() || 1; this.d.divideScalar(l); b.seen = !this.world.raycast(this.o, this.d, l - 0.4, { thin: false }); } this.v.project(camera); const on = b.seen && this.v.z < 1 && b.far < 34 && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.1; b.vis = (b.vis ?? 0) + ((on ? 1 : 0) - (b.vis ?? 0)) * Math.min(1, dt * 12); b.el.style.opacity = (Math.min(1, b.age * 6, b.t * 5) * b.vis).toFixed(2); if (!on && b.vis < 0.02) continue; b.sx = (this.v.x * 0.5 + 0.5) * W; b.sy = (-this.v.y * 0.5 + 0.5) * H - (b.foe ? 34 : 6); b.k = Math.max(0.72, Math.min(1, 1.18 - b.far * 0.017)); placed.push(b);
     }
     // nearest bubbles keep their place, others move up out of the way

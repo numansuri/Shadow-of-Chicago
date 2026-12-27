@@ -7,8 +7,9 @@ export class Pace {
   // before and after a frame is drawn. One in six is timed
   begin() { this.q = null; if (this.clock && this.n++ % 6 === 0 && this.open.length < 8) { this.q = this.gl.createQuery(); this.gl.beginQuery(this.clock.TIME_ELAPSED_EXT, this.q); } }
   end() { const gl = this.gl; if (this.q) { gl.endQuery(this.clock.TIME_ELAPSED_EXT); this.open.push(this.q); } while (this.open.length && gl.getQueryParameter(this.open[0], gl.QUERY_RESULT_AVAILABLE)) { const q = this.open.shift(); if (!gl.getParameter(this.clock.GPU_DISJOINT_EXT)) { this.times.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); if (this.times.length > 11) this.times.shift(); } gl.deleteQuery(q); } }
-  // a first guess from a street view: a fifth of the time is only the slow start
-  async start() { for (const t = performance.now(); performance.now() - t < 900 && this.times.length < 9; ) { this.n = 0; this.begin(); this.a.render(); this.end(); this.gl.flush(); await new Promise((r) => setTimeout(r, 1)); } const ms = this._middle() || 14; this.times.length = 0; this.first = +ms.toFixed(1); this._set(Math.min(1.25, this._fit(ms * 0.8, this.a.scale))); this.last = performance.now(); }
+  // A first guess from a street view: a fifth of the time is only the slow start. The first frames do not count, the chip is still
+  // busy putting away the pictures that have just been loaded.
+  async start() { let skip = 8; for (const t = performance.now(); performance.now() - t < 1200 && this.times.length < 9; ) { if (skip && this.times.length) { skip -= this.times.length; this.times.length = 0; if (skip < 0) skip = 0; } this.n = 0; this.begin(); this.a.render(); this.end(); this.gl.flush(); await new Promise((r) => setTimeout(r, 1)); } const ms = this._middle() || 14; this.times.length = 0; this.first = +ms.toFixed(1); this._set(Math.min(1.25, this._fit(ms * 0.8, this.a.scale))); this.last = performance.now(); }
   _middle() { const t = this.times.slice().sort((a, b) => a - b); return t.length ? t[t.length >> 1] : 0; }
   // half of the time does not depend on the size of the picture
   _fit(ms, s) { return s * Math.sqrt(Math.max(0.2, (AIM - ms * 0.5) / (ms * 0.5))); }
