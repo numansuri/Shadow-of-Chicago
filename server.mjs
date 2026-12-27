@@ -1,3 +1,4 @@
+import './server-env.mjs';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -21,7 +22,8 @@ const MIME = {
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm'
+  '.wasm': 'application/wasm',
+  '.wav': 'audio/wav'
 };
 
 const server = http.createServer(async (req, res) => {

@@ -39,6 +39,16 @@
       <div class="pill" id="fps-pill">60 FPS</div>
     </div>
 
+    <!-- The story: what to do, where it is, and the big opponent's health -->
+    <div id="objective" class="hidden">
+      <div id="objective-title"></div>
+      <div id="objective-text"></div>
+      <div id="objective-hint"></div>
+      <div id="objective-timer"></div>
+    </div>
+    <div id="waypoints"></div>
+    <div id="boss-bar" class="hidden"><b id="boss-name"></b><div class="boss-track"><div id="boss-fill"></div><i></i><i></i></div></div>
+
     <!-- Projected 3D Villain Health Bars & Counter Warning Icons -->
     <div id="enemy-bars"></div>
 
@@ -49,8 +59,11 @@
       <div class="talk-head"><b id="talk-name"></b><span id="talk-job"></span><em id="talk-ai"></em></div>
       <div id="talk-log"></div>
       <div id="talk-quick"></div>
-      <input id="talk-input" type="text" maxlength="200" placeholder="Say something..." autocomplete="off" spellcheck="false" aria-label="Say something">
-      <div class="talk-hint"><b>ENTER</b> say it &nbsp; <b>1-3</b> quick question &nbsp; <b>TAB</b> walk away</div>
+      <div class="talk-row">
+        <input id="talk-input" type="text" maxlength="200" placeholder="Say something..." autocomplete="off" spellcheck="false" aria-label="Say something">
+        <button id="talk-mic" type="button" class="hidden" aria-label="Hold to speak"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zm6.2-3.5a6.2 6.2 0 0 1-12.4 0H4a8 8 0 0 0 7.1 7.9V22h1.8v-2.6A8 8 0 0 0 20 11.5z"/></svg></button>
+      </div>
+      <div class="talk-hint"><b>ENTER</b> say it &nbsp; <span id="talk-hint" class="hidden"><b>HOLD SPACE</b> speak &nbsp; </span><b>1-3</b> quick question &nbsp; <b>TAB</b> walk away</div>
     </div>
 
     <!-- Red combat impact vignette -->
@@ -121,13 +134,27 @@
         <span><b>E</b> Shuriken</span>
         <span><b>C</b> Shadow Dash</span>
         <span><b>G</b> Talk</span>
-        <span><b>T</b> Time</span>
-        <span><b>R</b> Rain</span>
+        <span class="roam"><b>T</b> Time</span>
+        <span class="roam"><b>R</b> Rain</span>
       </div>
     </div>
 
     <!-- Subtle notification toast -->
     <div id="toast"></div>
+  </div>
+
+  <!-- Story: black bars during a film, what is being said, and the card between chapters -->
+  <div id="film"><span>SPACE to skip</span></div>
+  <div id="subtitle"><b id="subtitle-who"></b><span id="subtitle-line"></span></div>
+  <div id="chapter-card">
+    <div id="chapter-num"></div>
+    <div id="chapter-name"></div>
+    <div id="chapter-line"></div>
+    <div id="chapter-stats"></div>
+    <div id="chapter-buttons" class="hidden">
+      <button id="btn-end-free" class="btn-primary">ROAM FREELY</button>
+      <button id="btn-end-again" class="btn-secondary">PLAY AGAIN</button>
+    </div>
   </div>
 
   <!-- Title Screen Overlay (rendered over live Chicago skyline flyover) -->
@@ -141,9 +168,11 @@
         and roam a living Chicago from the Riverwalk to Millennium Park.
       </p>
       <div class="title-actions">
-        <button id="btn-play" class="btn-primary">ENTER CHICAGO</button>
+        <button id="btn-story" class="btn-primary">PLAY THE STORY</button>
+        <button id="btn-play" class="btn-secondary">ROAM FREELY</button>
         <button id="btn-preset" class="btn-secondary">TIME: GOLDEN SUNSET</button>
       </div>
+      <div id="chapters" class="hidden"></div>
       <div class="title-controls-grid">
         <div><strong>WASD + Mouse</strong> Move &amp; Look</div>
         <div><strong>SHIFT + SPACE</strong> Sprint, Double-Jump &amp; Wall-Run</div>
@@ -160,13 +189,20 @@
       <h2>SHADOW OF CHICAGO</h2>
       <div class="pause-buttons">
         <button id="btn-resume" class="btn-primary">RESUME</button>
-        <button id="btn-cycle-time" class="btn-secondary">CYCLE TIME / WEATHER (T)</button>
+        <button id="btn-pause-story" class="btn-secondary free-only">PLAY THE STORY</button>
+        <button id="btn-leave" class="btn-secondary story-only">LEAVE THE STORY</button>
+        <button id="btn-cycle-time" class="btn-secondary free-only">CYCLE TIME / WEATHER (T)</button>
         <button id="btn-ai" class="btn-secondary">PEOPLE: BUILT-IN LINES</button>
-        <button id="btn-teleport-roof" class="btn-secondary">DROP TO WILLIS TOWER ROOF</button>
-        <button id="btn-teleport-bean" class="btn-secondary">DROP TO MILLENNIUM PARK</button>
-        <button id="btn-teleport-river" class="btn-secondary">DROP TO RIVERWALK</button>
+        <div class="pause-pair">
+          <button id="btn-sound" class="btn-secondary">SOUND: ON</button>
+          <button id="btn-voices" class="btn-secondary">VOICES: ON</button>
+        </div>
+        <button id="btn-teleport-roof" class="btn-secondary free-only">DROP TO WILLIS TOWER ROOF</button>
+        <button id="btn-teleport-bean" class="btn-secondary free-only">DROP TO MILLENNIUM PARK</button>
+        <button id="btn-teleport-river" class="btn-secondary free-only">DROP TO RIVERWALK</button>
       </div>
       <p class="pause-note" id="ai-note"></p>
+      <p class="pause-note" id="voice-note"></p>
       <p class="pause-note">Press <b>ESC</b> or click Resume to lock mouse &amp; continue. Click-drag also rotates camera anytime.</p>
     </div>
   </div>

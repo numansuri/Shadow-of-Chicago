@@ -5,3 +5,4 @@ ai/spent.json
 *.log
 .DS_Store
 Thumbs.db
+ai/voice-spent.json
